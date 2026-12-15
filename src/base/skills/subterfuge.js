@@ -62,7 +62,7 @@ export const subterfuge = {
   lightwall: new SkillDefinition({
     id: "lightwall",
     fullName: "Lightwall",
-    secondPerson:
+    thirdPerson:
       /^(?<user>\w+) forms a ball of light in \w+ palm and hurls it (?<dir>\w+)\.$/,
     profession: ["serpent"],
     skill: "subterfuge",
