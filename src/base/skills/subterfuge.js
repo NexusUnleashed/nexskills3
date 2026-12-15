@@ -15,6 +15,7 @@ export const subterfuge = {
     id: "doublestab",
     fullName: "Double Stab",
     secondPerson: /^(?<user>\w+) quickly pricks you with \w+ dirk\.$/,
+    thirdPerson: /^(?<user>\w+) quickly pricks (?<target>\w+) with \w+ dirk\.$/,
     profession: ["serpent"],
     skill: "subterfuge",
     balance: "balance",
@@ -26,6 +27,8 @@ export const subterfuge = {
     fullName: "Double Stab",
     secondPerson:
       /^Striking like a snake, (?<user>\w+) follows the first attack with another\.$/,
+    thirdPerson:
+      /^(?<user>\w+) follows up the first attack with another, his dirk piercing the flesh of (?<target>\w+)\.$/,
     profession: ["serpent"],
     skill: "subterfuge",
     balance: "balance",
@@ -37,6 +40,8 @@ export const subterfuge = {
     fullName: "Flay",
     secondPerson:
       /^With fluid grace, (?<user>\w+) snaps \w+ wrist, bringing .+? back to crack viciously into you\.$/,
+    thirdPerson:
+      /^(?<user>\w+) snaps \w+ wrist in a practiced motion, bringing .+? back around to strike at (?<target>\w+) a second time\.$/,
     profession: ["serpent"],
     skill: "subterfuge",
     balance: "balance",
