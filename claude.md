@@ -18,3 +18,22 @@ Optimize every design decision for:
 - Maintainability
 - Separation of concerns
 - Simplicity
+
+## `regexLiterals.js` is shared with nexAction and eventStream
+
+The regex literal analysis is copied into three packages, and the copies must stay identical:
+
+| Package | Module | Tests |
+| --- | --- | --- |
+| nexAction (`nexaction3`) | `src/base/nexaction/regexLiterals.js` | `src/tests/regexLiterals.test.js` |
+| nexSkills (`nexskills3`) | `src/base/matching/regexLiterals.js` | `src/tests/regexLiterals.test.js` |
+| eventStream (`eventstream3`) | `src/base/regexLiterals.js` | `src/tests/regexLiterals.test.js` |
+
+Any change to the module or its tests in one package must be made in all three in the same change, and each package's tests must pass. The modules are identical; the test files differ only in their import line. With the repositories cloned side by side, check from this repository's root:
+
+```sh
+diff --strip-trailing-cr src/base/matching/regexLiterals.js ../nexaction3/src/base/nexaction/regexLiterals.js
+diff --strip-trailing-cr src/base/matching/regexLiterals.js ../eventstream3/src/base/regexLiterals.js
+```
+
+Every package relies on the module's rule: a filter built from its results may add work but must never skip a match. When the analysis cannot prove a literal, it reports none.

@@ -123,14 +123,9 @@ export const createMatcher = (registry, environment) => {
     return activeNpcRecord;
   };
 
+  // The candidate index selects gated entries only when their literal occurs
+  // in the line, so evaluation goes straight to the matcher.
   const evaluateEntry = (entry, text) => {
-    if (entry.gate && !text.startsWith(entry.gate)) {
-      return false;
-    }
-    if (entry.sub && !text.includes(entry.sub)) {
-      return false;
-    }
-
     let result;
     if (entry.matcherKind === MATCHER_EXACT) {
       result = createLiteralMatch(text);

@@ -119,7 +119,6 @@ export const compileDefinitionEntries = (definitions, definitionType) => {
           exactText: compiled.exactText,
           gate: compiled.gate,
           sub: compiled.sub,
-          bucketKey: compiled.gate ? compiled.gate[0] : false,
           firstPersonProfessions:
             definitionType === "action" && matchTypeIdx === MATCH_FIRST
               ? definition.profession

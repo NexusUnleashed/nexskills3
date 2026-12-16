@@ -417,7 +417,7 @@ For an ordered entry set, build:
 ```js
 {
   exactByText: Map<string, Entry[]>,
-  prefixBuckets: Map<string, Entry[]>,
+  automaton,   // Aho–Corasick over every prefix gate and required substring
   ungated: Entry[]
 }
 ```
@@ -428,20 +428,16 @@ Classification:
 - A multi-line entry whose first element is exact also goes in
   `exactByText.get(firstLiteral)`; the lookup proves only element 0, so the
   evaluator still checks later elements.
-- A regex or multi-line first regex with a prefix gate goes in
-  `prefixBuckets.get(gate[0])`.
-- Substring-gated and completely ungated entries go in `ungated` because their
-  required text need not begin at character zero.
+- A regex or multi-line first regex with a prefix gate or a required substring
+  contributes that literal to the automaton. A prefix counts only when its
+  occurrence starts at offset 0.
+- Entries with no literal go in `ungated`.
 
-Every stored list is already sorted by `order`.
-
-At runtime, obtain at most three lists:
+At runtime, obtain three lists:
 
 ```js
-const exact = index.exactByText.get(text) ?? EMPTY;
-const prefixed = text.length
-  ? index.prefixBuckets.get(text[0]) ?? EMPTY
-  : EMPTY;
+const exact = index.exact(text);
+const gated = index.gated(text); // one scan; entries whose literal occurs, by order
 const ungated = index.ungated;
 ```
 
@@ -449,12 +445,17 @@ Perform a three-way merge by `order`. Evaluate each selected entry as follows:
 
 - exact single-line: synthesize its match immediately;
 - exact-first multi-line: element 0 is already satisfied; evaluate elements 1+;
-- prefix entry: require `text.startsWith(gate)`, then run the regex/sequence;
-- substring entry: require `text.includes(sub)`, then run the regex/sequence;
+- gated entry: the scan already proved its literal, so run the regex/sequence;
 - ungated entry: run normally.
 
 Return on the first successful entry. Never scan an exact bucket for a different
-string, and never concatenate/sort candidate arrays per line.
+string. The scan allocates only when a literal occurs in the line.
+
+The automaton is stored in flat typed arrays: sorted edges per state, failure
+links, a direct ASCII table at the root, and each state's outputs. The first
+implementation used a first-character prefix bucket with `startsWith` plus an
+`includes` check for every substring-gated entry; see the follow-up evidence
+below.
 
 ### Per-class action indexes
 
@@ -897,6 +898,44 @@ burst completed in 8.8 ms with 50 matches. The DevTools trace captured 59,578
 bytes using the `devtools.timeline,v8.execute` categories. This measures the
 production bundle in the browser engine with host events stubbed; it does not
 include Nexus rendering or network work.
+
+### Follow-up: Aho–Corasick candidate scan (2026-12-16)
+
+The first-character buckets still checked every gated entry in the line's
+bucket with `startsWith`, and every substring-gated entry with `includes`.
+The largest class index has 514 entries, so an unmatched line cost about 9 µs.
+The candidate index now scans each line once with an Aho–Corasick automaton
+over all gates, and `evaluateEntry` no longer repeats the gate checks.
+
+Pattern analysis moved to `regexLiterals.js`, shared with nexAction. It parses
+whole escapes and quantifiers, so syntax such as `\k<name>`, `\p{…}`, `\cJ`,
+and quantifier braces after a group can no longer be read as a required
+literal. Alternation inside a group now only ends a literal run, which gated
+six more entries. Two first-line regexes remain ungated.
+
+Node 26.13.1 on an Intel Core i7-13700, current corpus (374 actions, 506 NPCs):
+
+| Measure | Buckets | Aho–Corasick |
+| --- | ---: | ---: |
+| Unmatched line, median | 9.1 µs | 0.42 µs |
+| 5% eligible corpus, median | 16–19 µs | 0.46 µs |
+| A hit for every pattern slot, each with its own class and area | 25–29 µs | 1.8 µs |
+| Regex executions per unmatched line (`npm run benchmark`) | 8 | 2 |
+| Active class index memory / build | 0.05 MiB / 1 ms | 0.27 MiB / 8 ms |
+| Registry and all area indexes | 0.69 MiB | 0.85 MiB |
+
+A differential run compared the previous implementation with the new one on
+3,985 cases: a witness for every pattern slot with its own class, area, and
+later lines; near misses with three characters removed from either end; and
+unmatched lines. Results, captures, and match fields were identical, including
+all 1,325 matches. `regexLiterals.test.js` checks the analysis against 4,000
+seeded random patterns and 600,000 texts; a separate run of 96,000 patterns and
+19.2 million texts found no violation.
+
+Two checks were already failing on `master` before this change and still need
+attention. `corpus.test.js` expects 21 multi-line sequences, and the
+2026-12-15 subterfuge commit made it 22. `npm run test:differential` stops
+because `legacy-pattern-snapshot.json` records 373 actions and 505 NPCs.
 
 ---
 
